@@ -1,0 +1,54 @@
+import requests
+from bs4 import BeautifulSoup
+import csv
+from time import sleep
+
+BASE_URL = 'http://books.toscrape.com/catalogue/page-{}.html'
+OUTPUT_FILE = 'products.csv'
+
+def get_product_info(book):
+    title = book.h3.a['title']
+    price = book.find('p', class_='price_color').text[2:]  # Remove '£'
+    rating_class = book.p['class'][1]
+    rating_map = {
+        'One': 1,
+        'Two': 2,
+        'Three': 3,
+        'Four': 4,
+        'Five': 5
+    }
+    rating = rating_map.get(rating_class, 0)
+    return {
+        'title': title,
+        'price': price,
+        'rating': rating
+    }
+
+def scrape_books(pages=3):
+    books_data = []
+
+    for page_num in range(1, pages + 1):
+        print(f"Scraping page {page_num}...")
+        url = BASE_URL.format(page_num)
+        response = requests.get(url)
+        soup = BeautifulSoup(response.content, 'html.parser')
+        books = soup.find_all('article', class_='product_pod')
+
+        for book in books:
+            info = get_product_info(book)
+            books_data.append(info)
+
+        sleep(1)  # Be polite
+
+    return books_data
+
+def save_to_csv(data, filename):
+    with open(filename, mode='w', newline='', encoding='utf-8') as f:
+        writer = csv.DictWriter(f, fieldnames=['title', 'price', 'rating'])
+        writer.writeheader()
+        writer.writerows(data)
+    print(f"Saved {len(data)} products to '{filename}'.")
+
+if __name__ == '__main__':
+    books = scrape_books(pages=5)  # Change pages as needed
+    save_to_csv(books, OUTPUT_FILE)
